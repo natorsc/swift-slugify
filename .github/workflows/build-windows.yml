@@ -1,0 +1,39 @@
+name: Build (Windows)
+
+on:
+  workflow_call:
+    outputs:
+      artifact-name:
+        value: ${{ jobs.build.outputs.artifact-name }}
+
+jobs:
+  build:
+    name: Build native binary
+    runs-on: windows-2022
+    outputs:
+      artifact-name: ${{ steps.meta.outputs.artifact-name }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.2"
+
+      - name: Build
+        run: swift build -c release
+
+      - name: Copy binary
+        run: copy .build\release\slugify.exe slugify-windows.exe
+
+      - name: Set artifact name
+        id: meta
+        run: echo "artifact-name=slugify-windows.exe" >> $env:GITHUB_OUTPUT
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: slugify-windows.exe
+          path: slugify-windows.exe
+          retention-days: 1

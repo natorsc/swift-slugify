@@ -1,0 +1,51 @@
+name: Build (macOS)
+
+on:
+  workflow_call:
+    outputs:
+      artifact-name:
+        value: ${{ jobs.build.outputs.artifact-name }}
+
+jobs:
+  build:
+    name: Build universal binary
+    runs-on: macos-15
+    outputs:
+      artifact-name: ${{ steps.meta.outputs.artifact-name }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.2"
+
+      # Compila para arm64 e x86_64 separadamente e une com lipo,
+      # gerando um único binário "universal" que roda em qualquer Mac.
+      - name: Build arm64
+        run: swift build -c release --disable-sandbox --arch arm64
+
+      - name: Build x86_64
+        run: swift build -c release --disable-sandbox --arch x86_64
+
+      - name: Create universal binary
+        run: |
+          lipo -create \
+            .build/arm64-apple-macosx/release/slugify \
+            .build/x86_64-apple-macosx/release/slugify \
+            -output slugify-macos
+
+      - name: Verify universal binary
+        run: lipo -info slugify-macos
+
+      - name: Set artifact name
+        id: meta
+        run: echo "artifact-name=slugify-macos" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: slugify-macos
+          path: slugify-macos
+          retention-days: 1

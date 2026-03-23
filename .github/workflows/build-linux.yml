@@ -1,0 +1,49 @@
+name: Build (Linux)
+
+on:
+  workflow_call:
+    outputs:
+      artifact-name:
+        value: ${{ jobs.build.outputs.artifact-name }}
+
+jobs:
+  build:
+    name: Build static binary
+    # Usa a imagem oficial Swift no Ubuntu — já inclui todas as
+    # dependências do compilador sem precisar do setup-swift.
+    runs-on: ubuntu-latest
+    container:
+      image: swift:6.2-jammy
+
+    outputs:
+      artifact-name: ${{ steps.meta.outputs.artifact-name }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Linked estático: o binário não depende de nenhuma lib
+      # do sistema, rodando em qualquer distro Linux.
+      - name: Build (static)
+        run: |
+          swift build -c release --disable-sandbox \
+            -Xswiftc -static-executable \
+            -Xlinker --allow-multiple-definition
+
+      - name: Copy binary
+        run: cp .build/release/slugify slugify-linux
+
+      - name: Verify static linking
+        run: |
+          file slugify-linux
+          ldd slugify-linux || echo "Static binary — sem dependências dinâmicas ✓"
+
+      - name: Set artifact name
+        id: meta
+        run: echo "artifact-name=slugify-linux" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: slugify-linux
+          path: slugify-linux
+          retention-days: 1

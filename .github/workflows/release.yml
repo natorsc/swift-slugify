@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-macos:
+    name: macOS
+    uses: ./.github/workflows/build-macos.yml
+
+  build-linux:
+    name: Linux
+    uses: ./.github/workflows/build-linux.yml
+
+  build-windows:
+    name: Windows
+    uses: ./.github/workflows/build-windows.yml
+
+  release:
+    name: Publish release
+    needs: [build-macos, build-linux, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: List artifacts
+        run: ls -lh artifacts/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
